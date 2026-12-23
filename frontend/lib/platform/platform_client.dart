@@ -146,6 +146,22 @@ class PlatformClient {
     return r.bodyBytes;
   }
 
+  /// A poster's picture (its feed `url`, under the platform's /v1), or null when it is no longer showing.
+  Future<Uint8List?> fetchPoster(String deviceToken, String url) async {
+    final r = await _send(
+      () => http_.get(
+        _uri(url),
+        headers: {'authorization': 'Bearer $deviceToken'},
+      ),
+    );
+    if (r.statusCode == 401) throw ScreenRevoked();
+    if (r.statusCode == 404) return null;
+    if (r.statusCode != 200) {
+      throw PlatformUnreachable('poster HTTP ${r.statusCode}');
+    }
+    return r.bodyBytes;
+  }
+
   /// The fast alert poll. Alerts are already filtered to this screen by the server.
   Future<AlertStatus> fetchAlerts(String deviceToken) async {
     final r = await _send(
@@ -176,6 +192,7 @@ class PlatformClient {
     String? summary,
     DateTime? startedAt,
     DateTime? screenTime,
+    int? reloadVersion,
   }) async {
     Future<http.Response> post(Map<String, dynamic> body) => _send(
       () => http_.post(
@@ -199,6 +216,7 @@ class PlatformClient {
       if (summary != null) 'summary': summary,
       if (startedAt != null) 'startedAt': startedAt.toUtc().toIso8601String(),
       if (screenTime != null) 'screenTime': screenTime.toUtc().toIso8601String(),
+      if (reloadVersion != null) 'reloadVersion': reloadVersion,
     });
     if (r.statusCode == 400) r = await post(legacy);
     if (r.statusCode == 401) throw ScreenRevoked();

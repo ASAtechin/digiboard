@@ -1,66 +1,67 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'tokens.g.dart';
 
-/// Shiksha Tantra design language "Forest and Paper", in its signage form:
-/// "Forest night". A dark forest background, ivory text, gold accents and
-/// serif headings, readable from 3 m. The colours are the dark column of
-/// docs/design/2026-11-design-language.md section 2 (same names as the
-/// admin's CSS variables), plus the two emergency colours, which keep their
-/// meaning on every screen: red for an emergency, amber for "cannot confirm".
+/// Shiksha Tantra design language "Clear", in its signage form: the dark
+/// column of the shared design tokens (design/tokens.json, generated into
+/// tokens.g.dart by design/generate.mjs --display), the same values the admin,
+/// the owner console and the app use in their dark theme. Serif headings,
+/// readable from 3 to 5 m. The two emergency colours below keep their meaning
+/// on every screen: red for an emergency, amber for "cannot confirm".
 ///
 /// Fonts are bundled (assets/fonts, SIL OFL): the web build runs without a
-/// font CDN and kiosks may be offline.
+/// font CDN and kiosks may be offline. Devanagari is bundled too, for Hindi.
 class DesignSystem {
   // ===========================================================================
-  // COLOUR TOKENS (dark theme)
+  // COLOUR TOKENS (dark theme, from tokens.g.dart)
   // ===========================================================================
 
-  /// The screen's background: forest night.
-  static const Color background = Color(0xFF0F1914);
+  /// The screen's background.
+  static const Color background = StTokens.darkBackground;
 
   /// Cards and panels, a shade lighter.
-  static const Color card = Color(0xFF15211B);
+  static const Color card = StTokens.darkCard;
 
   /// Bars that sit over other content (notices, banners).
-  static const Color popover = Color(0xFF1A271F);
+  static const Color popover = StTokens.darkPopover;
 
-  /// Text: ivory.
-  static const Color ink = Color(0xFFEDEADF);
+  /// Text.
+  static const Color ink = StTokens.darkForeground;
 
   /// Quiet fills inside cards (tiles, tracks).
-  static const Color muted = Color(0xFF1C2A22);
+  static const Color muted = StTokens.darkMuted;
 
-  /// Secondary text. At least 6.9:1 on every surface above.
-  static const Color mutedForeground = Color(0xFFA7B3AA);
+  /// Secondary text.
+  static const Color mutedForeground = StTokens.darkMutedForeground;
 
   /// Hairlines.
-  static const Color border = Color(0xFF2A3A31);
-  static const Color borderStrong = Color(0xFF3B4D43);
+  static const Color border = StTokens.darkBorder;
+  static const Color borderStrong = StTokens.darkBorderStrong;
 
   /// Control edges.
-  static const Color input = Color(0xFF738279);
+  static const Color input = StTokens.darkInput;
 
-  /// Gold, dark theme: highlights, eyebrows and the active marker.
-  static const Color primary = Color(0xFFE5C46F);
-  static const Color primaryForeground = Color(0xFF14201A);
-  static const Color accent = Color(0xFF22332A);
-  static const Color accentForeground = Color(0xFFF0DDA6);
+  /// Highlights and the active marker.
+  static const Color primary = StTokens.darkPrimary;
+  static const Color primaryForeground = StTokens.darkPrimaryForeground;
+  static const Color accent = StTokens.darkAccent;
+  static const Color accentForeground = StTokens.darkAccentForeground;
 
-  /// Eyebrow labels (the same gold in the dark theme).
-  static const Color ochre = Color(0xFFE5C46F);
+  /// Eyebrow labels.
+  static const Color ochre = StTokens.darkOchre;
 
-  /// Decoration only: the rule under a title, the active-item marker.
-  static const Color gold = Color(0xFFEFD080);
+  /// Decoration only: the rule under a title, the edge of a card.
+  static const Color gold = StTokens.darkGold;
 
-  static const Color destructive = Color(0xFFF08B7C);
-  static const Color destructiveForeground = Color(0xFF1A0E0B);
-  static const Color dangerSoft = Color(0xFF3A1D18);
-  static const Color success = Color(0xFF7FCB9C);
-  static const Color successSoft = Color(0xFF16301F);
-  static const Color warning = Color(0xFFF0C163);
-  static const Color warningSoft = Color(0xFF33290F);
-  static const Color info = Color(0xFF88C4E3);
-  static const Color infoSoft = Color(0xFF12303F);
+  static const Color destructive = StTokens.darkDestructive;
+  static const Color destructiveForeground = StTokens.darkDestructiveForeground;
+  static const Color dangerSoft = StTokens.darkDangerSoft;
+  static const Color success = StTokens.darkSuccess;
+  static const Color successSoft = StTokens.darkSuccessSoft;
+  static const Color warning = StTokens.darkWarning;
+  static const Color warningSoft = StTokens.darkWarningSoft;
+  static const Color info = StTokens.darkInfo;
+  static const Color infoSoft = StTokens.darkInfoSoft;
 
   // ===========================================================================
   // EMERGENCY COLOURS: kept as they were, so a drill looks like a drill

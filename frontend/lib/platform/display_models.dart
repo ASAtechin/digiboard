@@ -290,7 +290,8 @@ class ScreenCard {
   final String heading;
   final DateTime? expiresAt;
   final Map<String, dynamic> values;
-  final List<({String label, String text})> lines;
+  /// Each line names its field (`key`, from platforms since SC-B), so the screen can put the label in its language.
+  final List<({String? key, String label, String text})> lines;
 
   ScreenCard({required this.id, required this.type, required this.heading, required this.expiresAt, required this.values, required this.lines});
 
@@ -302,7 +303,7 @@ class ScreenCard {
     values: (json['values'] as Map?)?.cast<String, dynamic>() ?? const {},
     lines: (json['lines'] as List? ?? const [])
         .whereType<Map>()
-        .map((l) => (label: l['label']?.toString() ?? '', text: l['text']?.toString() ?? ''))
+        .map((l) => (key: l['key']?.toString(), label: l['label']?.toString() ?? '', text: l['text']?.toString() ?? ''))
         .toList(),
   );
 
@@ -343,6 +344,52 @@ extension FeedFreshness on DisplayFeed {
 
   /// How long a kind of content may stay without a newer feed ('notices', a card type).
   Duration? lifetimeOf(String kind) => lifetimeUntil(_time((raw['content'] as Map?)?[kind]?['expiresAt']));
+}
+
+/// One running line along the foot of a lobby or staff-room screen (SC-C).
+class ScreenTicker {
+  final String id;
+  final String text;
+  final DateTime? expiresAt;
+  const ScreenTicker({required this.id, required this.text, this.expiresAt});
+  factory ScreenTicker.fromJson(Map<String, dynamic> json) =>
+      ScreenTicker(id: json['id']?.toString() ?? '', text: json['text']?.toString() ?? '', expiresAt: _time(json['expiresAt']));
+}
+
+/// A poster for a lobby or staff-room screen (SC-C). Its picture is fetched with the screen's credential from [url]
+/// and kept for [version]; the screen may keep it offline until [keepUntil], never longer.
+class ScreenPoster {
+  final String id;
+  final String title;
+  final String version;
+  final String url;
+  final String endsOn;
+  final DateTime? keepUntil;
+  final DateTime? expiresAt;
+  const ScreenPoster({required this.id, required this.title, required this.version, required this.url, required this.endsOn, this.keepUntil, this.expiresAt});
+  factory ScreenPoster.fromJson(Map<String, dynamic> json) => ScreenPoster(
+    id: json['id']?.toString() ?? '',
+    title: json['title']?.toString() ?? '',
+    version: json['version']?.toString() ?? '',
+    url: json['url']?.toString() ?? '',
+    endsOn: json['endsOn']?.toString() ?? '',
+    keepUntil: _time(json['keepUntil']),
+    expiresAt: _time(json['expiresAt']),
+  );
+}
+
+/// How the school set this screen: its language, text size, and the "Refresh now" version (SC-B).
+extension FeedLook on DisplayFeed {
+  Map get _device => (raw['device'] as Map?) ?? const {};
+
+  /// en, hi or both; older platforms: en.
+  String get language => const {'en', 'hi', 'both'}.contains(_device['language']) ? _device['language'] as String : 'en';
+  bool get largeText => _device['textSize'] == 'large';
+  int get reloadVersion => (_device['reloadVersion'] as num?)?.toInt() ?? 0;
+
+  List<ScreenTicker> get tickers => (raw['tickers'] as List? ?? const []).whereType<Map<String, dynamic>>().map(ScreenTicker.fromJson).toList();
+  List<ScreenPoster> get posters => (raw['posters'] as List? ?? const []).whereType<Map<String, dynamic>>().map(ScreenPoster.fromJson).toList();
+  int get posterSeconds => (raw['posterSeconds'] as num?)?.toInt() ?? 15;
 }
 
 /// How the school looks on its screens: set by its admins in the admin.

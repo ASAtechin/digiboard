@@ -31,7 +31,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: DisplayGate(controller: c)));
     expect(find.text('K7QM-4PXA'), findsOneWidget);
     expect(
-      find.textContaining('open Screens, choose Add screen'),
+      find.textContaining('open Notice boards and enter this code'),
       findsOneWidget,
     );
     expect(find.textContaining('removed by the school'), findsNothing);
@@ -57,7 +57,7 @@ void main() {
     );
     expect(
       find.textContaining(
-        "Offline: showing today's saved timetable (saved 08:05)",
+        "Offline: showing today's saved timetable (08:05).",
       ),
       findsOneWidget,
     );
@@ -79,7 +79,7 @@ void main() {
   testWidgets('a screen whose school has no screens in its plan says so', (tester) async {
     final c = controllerIn(DisplayStatus.notActive);
     await tester.pumpWidget(MaterialApp(home: DisplayGate(controller: c)));
-    expect(find.textContaining('DigiBoard is not active for this school'), findsOneWidget);
+    expect(find.textContaining("Notice boards are not in this school's plan"), findsOneWidget);
   });
 
   testWidgets('notices appear in the bar, coloured by the school, and the brand strip names the school', (tester) async {
@@ -121,7 +121,7 @@ void main() {
     now = now.add(const Duration(minutes: 3));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [LastUpdatedBadge(controller: c), ConnectionBanner(controller: c)]))));
     expect(find.text('Not updated since 09:00'), findsOneWidget);
-    expect(find.textContaining('this screen cannot confirm it is up to date'), findsOneWidget);
+    expect(find.textContaining('This screen cannot confirm it is up to date'), findsOneWidget);
   });
 
   testWidgets('outside its hours the screen shows a clock and the school, or goes dim', (tester) async {
@@ -189,7 +189,7 @@ void main() {
     });
     final event = ScreenCard.fromJson(FakePlatform.eventCard('Annual sports day'));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: CardsStrip(cards: [bus, event]))));
-    expect(find.text('BUS DELAYS'), findsOneWidget);
+    expect(find.text('Bus delays'), findsOneWidget);
     expect(find.text('Late by: 15 min'), findsOneWidget);
     expect(find.text('Annual sports day'), findsOneWidget);
     expect(find.text('Where: Main ground'), findsOneWidget);

@@ -22,6 +22,15 @@ class FakePlatform {
   Map<String, dynamic>? hours = {'rule': 'school', 'on': '06:50:00', 'off': '15:30:00', 'offDisplay': 'clock', 'onNow': true};
   List<Map<String, dynamic>> cards = [];
 
+  /// The screen's settings (SC-B) and the posters and running lines (SC-C).
+  String language = 'en';
+  String textSize = 'normal';
+  int reloadVersion = 0;
+  List<Map<String, dynamic>> tickers = [];
+  List<Map<String, dynamic>> posters = [];
+  final Map<String, List<int>> posterBytes = {};
+  int posterRequests = 0;
+
   /// A platform from before 2.2: refuses heartbeat fields it does not know.
   bool oldHeartbeat = false;
 
@@ -69,6 +78,17 @@ class FakePlatform {
     ],
   };
 
+  /// A poster as the feed sends it; its picture is served from [posterBytes].
+  static Map<String, dynamic> poster(String id, String title, {String endsOn = '2026-11-20'}) => {
+    'id': id,
+    'title': title,
+    'version': 'v1',
+    'url': '/display/posters/$id',
+    'keepUntil': '2026-11-20T18:30:00.000Z',
+    'endsOn': endsOn,
+    'expiresAt': '2026-11-02T04:00:00.000Z',
+  };
+
   static Map<String, dynamic> substitutionCard(String teacher, String instead) => {
     'id': 'timetable.substitution:$teacher',
     'type': 'timetable.substitution',
@@ -94,7 +114,12 @@ class FakePlatform {
       'notices': {'expiresAt': serverTime.add(const Duration(minutes: 30)).toIso8601String()},
       'screens.event': {'expiresAt': serverTime.add(const Duration(hours: 4)).toIso8601String()},
       'timetable.substitution': {'expiresAt': serverTime.add(const Duration(minutes: 30)).toIso8601String()},
+      'tickers': {'expiresAt': serverTime.add(const Duration(minutes: 30)).toIso8601String()},
+      'posters': {'expiresAt': serverTime.add(const Duration(minutes: 30)).toIso8601String()},
     },
+    'tickers': tickers,
+    'posters': posters,
+    'posterSeconds': 15,
     'date': feedDate,
     'refreshAfterSeconds': 60,
     'school': {'name': 'Green Valley School', 'timezone': 'Asia/Kolkata'},
@@ -102,6 +127,9 @@ class FakePlatform {
       'id': 'd1',
       'name': 'Room 101 screen',
       'room': {'id': 'r-Room 101', 'name': 'Room 101'},
+      'language': language,
+      'textSize': textSize,
+      'reloadVersion': reloadVersion,
     },
     'notices': notices,
     'modules': ['timetable', 'screens', 'notices', 'drills'],
@@ -159,6 +187,12 @@ class FakePlatform {
     if (path.endsWith('/display/logo')) {
       logoRequests++;
       return logo == null ? http.Response('{"error":"not_found"}', 404) : http.Response.bytes(logo!, 200, headers: {'content-type': 'image/png'});
+    }
+    if (path.contains('/display/posters/')) {
+      posterRequests++;
+      final bytes = posterBytes[path.split('/').last];
+      if (request.headers['authorization'] != 'Bearer sd_screen_token') return http.Response('{}', 401);
+      return bytes == null ? http.Response('{"error":"not_found"}', 404) : http.Response.bytes(bytes, 200, headers: {'content-type': 'image/png'});
     }
     if (feedMode == FeedMode.notInPlan && path.endsWith('/display/feed')) {
       return http.Response('{"error":"module_not_enabled","module":"screens"}', 403);

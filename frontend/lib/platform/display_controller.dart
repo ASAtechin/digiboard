@@ -7,6 +7,8 @@ import '../models/lecture.dart';
 import 'display_models.dart';
 import 'display_store.dart';
 import 'platform_client.dart';
+import 'reload.dart';
+import 'screen_words.dart';
 
 enum DisplayStatus {
   starting,
@@ -39,13 +41,49 @@ class DisplayController extends ChangeNotifier {
   final DisplayStore store;
   final DateTime Function() now;
 
+  /// What "Refresh now" does: on the web the page reloads; elsewhere the view is drawn again from scratch.
+  final void Function(DisplayController controller) reloadView;
+
   DisplayController({
     required this.client,
     required this.store,
     DateTime Function()? now,
-  }) : now = now ?? DateTime.now {
+    void Function(DisplayController controller)? reloadView,
+  }) : now = now ?? DateTime.now,
+       reloadView = reloadView ?? defaultReload {
     startedAt = this.now();
   }
+
+  /// The reload version this run of the app shows; a newer one in a feed means "Refresh now".
+  int? runningReload;
+
+  /// Raised when the view must be drawn again from scratch (Refresh now off the web).
+  int viewGeneration = 0;
+
+  /// The screen's own words, in the language the school chose for it.
+  ScreenWords get words => feed == null ? ScreenWords.english : ScreenWords(feed!.language);
+
+  /// Large text: everything 1.25 times bigger, fewer cards at a time.
+  bool get largeText => feed?.largeText ?? false;
+
+  /// Running lines still trustworthy (withdrawn at any moment, like notices).
+  List<ScreenTicker> get tickers {
+    final f = feed;
+    if (!_showingFeed || f == null || !_alive(f.lifetimeOf('tickers'))) return const [];
+    return f.tickers.where((t) => _alive(f.lifetimeUntil(t.expiresAt))).toList();
+  }
+
+  /// Posters still trustworthy whose picture this screen has.
+  List<ScreenPoster> get posters {
+    final f = feed;
+    if (!_showingFeed || f == null || !_alive(f.lifetimeOf('posters'))) return const [];
+    return f.posters.where((p) => _alive(f.lifetimeUntil(p.expiresAt)) && posterImages.containsKey(_posterKey(p))).toList();
+  }
+
+  /// Poster pictures by poster and version, kept while the app runs (so an offline screen keeps them until they expire).
+  final Map<String, Uint8List> posterImages = {};
+  static String _posterKey(ScreenPoster p) => '${p.id}:${p.version}';
+  Uint8List? posterImage(ScreenPoster p) => posterImages[_posterKey(p)];
 
   /// When the app started, for the admin's screen health.
   late final DateTime startedAt;
@@ -266,10 +304,46 @@ class DisplayController extends ChangeNotifier {
       await _useSaved();
       _schedule(const Duration(seconds: 30));
     }
+    // Refresh now: a newer reload version than the one this run shows.
+    final asked = feed?.reloadVersion;
+    if (status == DisplayStatus.live && asked != null) {
+      final running = runningReload;
+      runningReload = asked;
+      if (running != null && asked > running) {
+        viewGeneration++;
+        reloadView(this);
+      }
+    }
     _notify();
     // Every refresh reports what the screen shows; when the platform is unreachable it fails quietly.
     if (_token == token) unawaited(_heartbeat(token));
-    if (status == DisplayStatus.live) unawaited(_refreshLogo(token));
+    if (status == DisplayStatus.live) {
+      unawaited(_refreshLogo(token));
+      unawaited(_refreshPosters(token));
+    }
+  }
+
+  Future<void> _refreshPosters(String token) async {
+    final wanted = feed?.posters ?? const <ScreenPoster>[];
+    final keys = wanted.map(_posterKey).toSet();
+    posterImages.removeWhere((k, _) => !keys.contains(k));
+    var changed = false;
+    for (final p in wanted) {
+      if (posterImages.containsKey(_posterKey(p)) || p.url.isEmpty) continue;
+      try {
+        final bytes = await client.fetchPoster(token, p.url);
+        if (bytes != null) {
+          posterImages[_posterKey(p)] = bytes;
+          changed = true;
+        }
+      } on ScreenRevoked {
+        await _forget(token);
+        return;
+      } on PlatformUnreachable {
+        // Try again on the next refresh; the poster stays off until its picture arrives.
+      }
+    }
+    if (changed) _notify();
   }
 
   Future<void> _refreshLogo(String token) async {
@@ -353,6 +427,7 @@ class DisplayController extends ChangeNotifier {
         summary: shownSummary,
         startedAt: startedAt,
         screenTime: now(),
+        reloadVersion: runningReload,
       );
     } on ScreenRevoked {
       await _forget(token);
@@ -380,6 +455,8 @@ class DisplayController extends ChangeNotifier {
     _alertTimer?.cancel();
     logo = null;
     _logoVersion = null;
+    posterImages.clear();
+    runningReload = null;
     wasRevoked = true;
     status = DisplayStatus.pairing;
     _refreshTimer?.cancel();
