@@ -6,6 +6,14 @@ import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../models/lecture.dart';
 import '../themes/design_system.dart';
+import '../platform/platform_display.dart';
+import '../platform/screen_words.dart';
+
+/// The screen's own words, in the language the school chose for it (English without the platform).
+ScreenWords get _words => PlatformDisplay.controller?.words ?? ScreenWords.english;
+
+/// The screen's clock: the platform controller's (the device clock, or a test's), else the device clock.
+DateTime _now() => PlatformDisplay.controller?.now() ?? DateTime.now();
 
 // --- Main Screen Widget: the lesson carousel, in the Forest night signage theme ---
 
@@ -116,7 +124,7 @@ class _TimetableCarouselScreenState extends State<TimetableCarouselScreen> {
   void _checkAndTransition({bool initial = false}) {
     if (_lectures.isEmpty) return;
 
-    final now = DateTime.now();
+    final now = _now();
     int targetIndex = -1;
 
     // Find the lecture that should be active right now
@@ -251,8 +259,8 @@ class _TimetableCarouselScreenState extends State<TimetableCarouselScreen> {
             const SizedBox(width: 14),
             Flexible(
               child: Text(
-                'Alert status unavailable: this screen cannot reach the school server. Follow staff instructions.',
-                style: DesignSystem.sans(size: 22, weight: FontWeight.w700, color: DesignSystem.onAlertAmber, height: 1.25),
+                _words.t('Alert status unavailable: this screen cannot reach the school server. Follow staff instructions.'),
+                style: DesignSystem.sans(size: 28, weight: FontWeight.w700, color: DesignSystem.onAlertAmber, height: 1.25),
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -343,11 +351,11 @@ class _TimetableCarouselScreenState extends State<TimetableCarouselScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: DesignSystem.accentForeground, size: 20),
+                  const Icon(Icons.info_outline_rounded, color: DesignSystem.accentForeground, size: 28),
                   const SizedBox(width: 8),
                   Text(
                     'NOTICE',
-                    style: DesignSystem.eyebrow(size: 16, color: DesignSystem.accentForeground),
+                    style: DesignSystem.eyebrow(size: 28, color: DesignSystem.accentForeground),
                   ),
                 ],
               ),
@@ -370,7 +378,7 @@ class _TimetableCarouselScreenState extends State<TimetableCarouselScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = _now();
     final dateString = DateFormat('EEEE, d MMMM').format(now);
 
     if (_isLoading) {
@@ -516,7 +524,7 @@ class _TimetableCarouselScreenState extends State<TimetableCarouselScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (eyebrow.isNotEmpty) ...[
-                Text(eyebrow.toUpperCase(), style: DesignSystem.eyebrow(size: 22 * s)),
+                Text(eyebrow.toUpperCase(), style: DesignSystem.eyebrow(size: 28 * s)),
                 SizedBox(height: 4 * s),
               ],
               Text(
@@ -554,7 +562,7 @@ class _TimetableCarouselScreenState extends State<TimetableCarouselScreen> {
                   stream: Stream.periodic(const Duration(seconds: 1)),
                   builder: (context, snapshot) {
                     return Text(
-                      DateFormat('HH:mm').format(DateTime.now()),
+                      DateFormat('HH:mm').format(_now()),
                       style: DesignSystem.display(size: 60 * s, height: 1.1),
                     );
                   },
@@ -642,16 +650,16 @@ class LectureDetailCard extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: _buildTimeDisplay(start, end),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                     // "Live" only while the lesson is on; before it starts, the focused card is next.
-                    if (isCurrent && DateTime.now().isAfter(lecture.startTime) && DateTime.now().isBefore(lecture.endTime))
-                      _buildBadge('LIVE NOW', DesignSystem.success, DesignSystem.successSoft)
-                    else if (DateTime.now().isAfter(lecture.endTime))
-                      _buildBadge('COMPLETED', DesignSystem.mutedForeground, DesignSystem.muted)
+                    if (isCurrent && _now().isAfter(lecture.startTime) && _now().isBefore(lecture.endTime))
+                      _buildBadge(_words.t('LIVE NOW'), DesignSystem.success, DesignSystem.successSoft)
+                    else if (_now().isAfter(lecture.endTime))
+                      _buildBadge(_words.t('COMPLETED'), DesignSystem.mutedForeground, DesignSystem.muted)
                     else if (isCurrent)
-                      _buildBadge('NEXT', DesignSystem.accentForeground, DesignSystem.accent)
+                      _buildBadge(_words.t('NEXT'), DesignSystem.accentForeground, DesignSystem.accent)
                     else
-                      _buildBadge('UPCOMING', DesignSystem.mutedForeground, DesignSystem.muted),
+                      _buildBadge(_words.t('UPCOMING'), DesignSystem.mutedForeground, DesignSystem.muted),
                   ],
                 ),
               ),
@@ -675,7 +683,7 @@ class LectureDetailCard extends StatelessWidget {
               children: [
                 Text(
                   'LECTURE ${lectureIndex.toString().padLeft(2, '0')}',
-                  style: DesignSystem.eyebrow(size: 22),
+                  style: DesignSystem.eyebrow(size: 28),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -714,33 +722,34 @@ class LectureDetailCard extends StatelessWidget {
                   ],
                 ),
               ),
+              // Notes: only when the lesson has some (the platform sends one for a substitution); an empty panel is noise.
+              if (lecture.description != null) ...[
               const SizedBox(width: 16),
-              // Notes
               Expanded(
                 flex: 3,
                 child: Container(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(18),
                   decoration: DesignSystem.cardDecoration(color: DesignSystem.muted),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.lightbulb_outline, color: DesignSystem.ochre, size: 22),
+                          const Icon(Icons.lightbulb_outline, color: DesignSystem.ochre, size: 28),
                           const SizedBox(width: 10),
                           Text(
                             'LEARNING OUTCOMES',
-                            style: DesignSystem.eyebrow(size: 18),
+                            style: DesignSystem.eyebrow(size: 28),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 6),
                       Expanded(
                         child: SingleChildScrollView(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildOutcomeItem(1, lecture.description ?? 'No outcomes defined.'),
+                              _buildOutcomeItem(1, lecture.description!),
                             ],
                           ),
                         ),
@@ -749,6 +758,7 @@ class LectureDetailCard extends StatelessWidget {
                   ),
                 ),
               ),
+              ],
             ],
           ),
         ),
@@ -764,13 +774,13 @@ class LectureDetailCard extends StatelessWidget {
         children: [
           Text(
             '$index.',
-            style: DesignSystem.serif(size: 26, color: DesignSystem.ochre, height: 1.3),
+            style: DesignSystem.serif(size: 30, color: DesignSystem.ochre, height: 1.3),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
               text,
-              style: DesignSystem.sans(size: 26, height: 1.3),
+              style: DesignSystem.sans(size: 30, height: 1.3),
             ),
           ),
         ],
@@ -806,7 +816,7 @@ class LectureDetailCard extends StatelessWidget {
   /// A status badge: a pill on the soft status colour, with a dot and a word.
   Widget _buildBadge(String text, Color foreground, Color background) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(100),
@@ -822,7 +832,7 @@ class LectureDetailCard extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             text,
-            style: DesignSystem.sans(size: 20, weight: FontWeight.w700, color: foreground, letterSpacing: 1.2),
+            style: DesignSystem.sans(size: 28, weight: FontWeight.w700, color: foreground, letterSpacing: 1.2, height: 1.15),
           ),
         ],
       ),
@@ -873,7 +883,7 @@ class LectureDetailCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: DesignSystem.eyebrow(size: 16, color: substitution ? DesignSystem.warning : DesignSystem.ochre),
+            style: DesignSystem.eyebrow(size: 28, color: substitution ? DesignSystem.warning : DesignSystem.ochre),
           ),
           const SizedBox(height: 2),
           Expanded(

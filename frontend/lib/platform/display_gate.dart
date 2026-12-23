@@ -3,9 +3,11 @@
 // updated and an honest banner whenever it is not live; a clock outside its
 // hours. Drills always show.
 //
-// Look: "Forest night" (lib/themes/design_system.dart). The school's own
-// colour is a guest: a 3 px rule on its brand strip, the edge of its cards
-// and the top of its notice bar, never the background.
+// Look: "Clear", dark (lib/themes/design_system.dart, from the shared
+// tokens). The school's own colour is a guest: a 3 px rule on its brand
+// strip, the edge of its cards and the top of its notice bar, never the
+// background. The screen's own words are in the language the school chose
+// (screen_words.dart); Large text makes everything 1.25 times bigger.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -15,6 +17,7 @@ import '../themes/design_system.dart';
 import 'display_controller.dart';
 import 'display_models.dart';
 import 'screen_widgets.dart';
+import 'screen_words.dart';
 
 class DisplayGate extends StatefulWidget {
   final DisplayController controller;
@@ -46,7 +49,7 @@ class _DisplayGateState extends State<DisplayGate> {
   String? _eyebrowFor(DisplayController controller) {
     final mode = controller.mode;
     if (mode == ScreenMode.classroom) return controller.feed?.roomName;
-    if (mode == ScreenMode.lobby) return 'Whole school';
+    if (mode == ScreenMode.lobby) return controller.words.t('Whole school');
     return null;
   }
 
@@ -56,6 +59,15 @@ class _DisplayGateState extends State<DisplayGate> {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        // Refresh now (off the web): a new generation draws the whole screen again from scratch.
+        final screen = KeyedSubtree(key: ValueKey('view-${controller.viewGeneration}'), child: _screen(context, controller));
+        if (!controller.largeText) return screen;
+        return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.25)), child: screen);
+      },
+    );
+  }
+
+  Widget _screen(BuildContext context, DisplayController controller) {
         switch (controller.status) {
           case DisplayStatus.starting:
             return const Scaffold(
@@ -65,7 +77,7 @@ class _DisplayGateState extends State<DisplayGate> {
           case DisplayStatus.pairing:
             return PairingScreen(controller: controller);
           case DisplayStatus.notActive:
-            return const NotActiveScreen();
+            return NotActiveScreen(words: controller.words);
           case DisplayStatus.live:
           case DisplayStatus.offlineCached:
           case DisplayStatus.unavailable:
@@ -99,8 +111,10 @@ class _DisplayGateState extends State<DisplayGate> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (!staffRoom) CardsStrip(cards: cards, colour: branding?.primaryColor),
+                                if (!staffRoom) CardsStrip(cards: cards, colour: branding?.primaryColor, controller: controller, posters: calm && controller.mode == ScreenMode.lobby ? controller.posters : const []),
                                 if (!staffRoom && notices.isNotEmpty) NoticeBar(notices: notices, colour: branding?.primaryColor),
+                                if (!staffRoom && calm && controller.mode == ScreenMode.lobby && controller.tickers.isNotEmpty)
+                                  TickerBar(tickers: controller.tickers, colour: branding?.primaryColor),
                                 if (controller.status != DisplayStatus.live || controller.isStale)
                                   ConnectionBanner(controller: controller),
                               ],
@@ -120,10 +134,11 @@ class _DisplayGateState extends State<DisplayGate> {
                         child: BrandStrip(branding: branding, logo: controller.logo),
                       ),
                     ),
-                  if (calm)
+                  // Beside the clock, not over it; the staff room draws its own beside its clock.
+                  if (calm && !staffRoom)
                     Positioned(
                       top: 6,
-                      right: 16,
+                      right: 236 * DesignSystem.scaleFor(MediaQuery.sizeOf(context).width),
                       child: Transform.scale(
                         scale: DesignSystem.scaleFor(MediaQuery.sizeOf(context).width),
                         alignment: Alignment.topRight,
@@ -134,8 +149,6 @@ class _DisplayGateState extends State<DisplayGate> {
               ),
             );
         }
-      },
-    );
   }
 }
 
@@ -165,14 +178,14 @@ class NoticeBar extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: '${n.title}  ',
-                    style: DesignSystem.sans(size: 24, weight: FontWeight.w700, color: DesignSystem.primary),
+                    style: DesignSystem.sans(size: 30, weight: FontWeight.w700, color: DesignSystem.primary),
                   ),
                   TextSpan(text: n.body),
                 ],
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: DesignSystem.sans(size: 24, height: 1.35),
+              style: DesignSystem.sans(size: 30, height: 1.35),
             ),
         ],
       ),
@@ -217,12 +230,12 @@ class BrandStrip extends StatelessWidget {
                     children: [
                       Text(
                         branding.schoolName,
-                        style: DesignSystem.serif(size: 26, height: 1.2),
+                        style: DesignSystem.serif(size: 32, height: 1.2),
                       ),
                       if (branding.tagline != null)
                         Text(
                           branding.tagline!,
-                          style: DesignSystem.sans(size: 16, color: DesignSystem.mutedForeground),
+                          style: DesignSystem.sans(size: 28, color: DesignSystem.mutedForeground),
                         ),
                     ],
                   ),
@@ -239,7 +252,8 @@ class BrandStrip extends StatelessWidget {
 
 /// Paired, but the school's plan does not include DigiBoard screens.
 class NotActiveScreen extends StatelessWidget {
-  const NotActiveScreen({super.key});
+  final ScreenWords words;
+  const NotActiveScreen({super.key, this.words = ScreenWords.english});
 
   @override
   Widget build(BuildContext context) {
@@ -255,11 +269,11 @@ class NotActiveScreen extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: 'DigiBoard is not active for this school.',
+                      text: words.t("Notice boards are not in this school's plan."),
                       style: DesignSystem.serif(size: 48, height: 1.3),
                     ),
                     TextSpan(
-                      text: '\nPlease contact the school office.',
+                      text: '\n${words.t('Please contact the school office.')}',
                       style: DesignSystem.sans(size: 30, color: DesignSystem.mutedForeground, height: 1.8),
                     ),
                   ],
@@ -290,8 +304,9 @@ class ConnectionBanner extends StatelessWidget {
     final unavailable = controller.status == DisplayStatus.unavailable;
     final saved = controller.savedAt;
     final at = saved == null ? '' : '${saved.hour.toString().padLeft(2, '0')}:${saved.minute.toString().padLeft(2, '0')}';
-    final time = saved == null ? '' : ' (saved $at)';
+    final time = saved == null ? '' : ' ($at)';
     final rule = unavailable ? DesignSystem.destructive : DesignSystem.info;
+    final w = controller.words;
     return Container(
       key: const ValueKey('connection-banner'),
       width: double.infinity,
@@ -308,12 +323,12 @@ class ConnectionBanner extends StatelessWidget {
           Flexible(
             child: Text(
               unavailable
-                  ? 'Timetable unavailable: no connection, and no saved timetable for today.'
+                  ? w.t('Timetable unavailable: no connection, and no saved timetable for today.')
                   : offline
-                  ? 'Offline: showing today\'s saved timetable$time. Changes made since then are not shown.'
-                  : 'Not updated since $at: this screen cannot confirm it is up to date. Changes made since then are not shown.',
+                  ? '${w.t('Offline: showing today\'s saved timetable')}$time. ${w.t('Changes made since then are not shown.')}'
+                  : '${w.t('Not updated since')} $at. ${w.t('This screen cannot confirm it is up to date.')} ${w.t('Changes made since then are not shown.')}',
               textAlign: TextAlign.center,
-              style: DesignSystem.sans(size: 22, weight: FontWeight.w700, height: 1.3),
+              style: DesignSystem.sans(size: minScreenText, weight: FontWeight.w700, height: 1.3),
             ),
           ),
         ],
@@ -346,7 +361,7 @@ class PairingScreen extends StatelessWidget {
                     decoration: DesignSystem.cardDecoration(color: DesignSystem.dangerSoft, borderColor: DesignSystem.destructive),
                     child: Text(
                       'This screen was removed by the school. Ask an administrator to pair it again.',
-                      style: DesignSystem.sans(size: 24, height: 1.4),
+                      style: DesignSystem.sans(size: 30, height: 1.4),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -372,9 +387,9 @@ class PairingScreen extends StatelessWidget {
                 Text(
                   pairing == null
                       ? 'Waiting for a connection to Shiksha Tantra.'
-                      : 'In the Shiksha Tantra admin, open Screens, choose Add screen, and enter this code.\nThe code changes every 10 minutes.',
+                      : 'In the Shiksha Tantra school admin, open Notice boards and enter this code under Add a screen.\nThe code changes every 10 minutes.',
                   textAlign: TextAlign.center,
-                  style: DesignSystem.sans(size: 26, color: DesignSystem.mutedForeground, height: 1.55),
+                  style: DesignSystem.sans(size: 30, color: DesignSystem.mutedForeground, height: 1.55),
                 ),
               ],
             ),
